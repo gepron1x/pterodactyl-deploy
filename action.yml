@@ -1,0 +1,103 @@
+name: Deploy to Pterodactyl
+description: Upload a plugin jar to a Pterodactyl server through the Client API.
+
+branding:
+  icon: upload-cloud
+  color: blue
+
+inputs:
+  panel-url:
+    description: Pterodactyl panel base URL, for example https://panel.example.com
+    required: true
+  api-key:
+    description: Pterodactyl Client API key (ptlc_...)
+    required: true
+  server-id:
+    description: Short UUID of the target server
+    required: true
+  file:
+    description: Path or glob to the plugin jar
+    required: true
+  plugin-name:
+    description: Plugin name as declared in plugin.yml
+    required: true
+  target:
+    description: "auto, update or plugins"
+    required: false
+    default: auto
+  plugins-dir:
+    description: Server plugins directory
+    required: false
+    default: plugins
+  update-dir:
+    description: Server update directory (defaults to <plugins-dir>/update)
+    required: false
+    default: ""
+  target-name:
+    description: File name at the destination (defaults to <plugin-name>.jar)
+    required: false
+    default: ""
+  upload-method:
+    description: "auto, signed, legacy or write"
+    required: false
+    default: auto
+  restart:
+    description: Restart the server after a successful upload
+    required: false
+    default: "false"
+  skip-if-unchanged:
+    description: Skip the upload when the remote file has the same SHA-1
+    required: false
+    default: "false"
+  dry-run:
+    description: Resolve the plan without writing anything
+    required: false
+    default: "false"
+  verbose:
+    description: Print debug details
+    required: false
+    default: "false"
+
+outputs:
+  deployed-file:
+    description: Absolute path of the deployed file on the server
+    value: ${{ steps.deploy.outputs.deployed-file }}
+  target:
+    description: Resolved target mode (update or plugins)
+    value: ${{ steps.deploy.outputs.target }}
+  method:
+    description: Upload transport used (signed, legacy, write, skipped or dry-run)
+    value: ${{ steps.deploy.outputs.method }}
+  restarted:
+    description: Whether the server was restarted
+    value: ${{ steps.deploy.outputs.restarted }}
+  skipped:
+    description: Whether the upload was skipped because the remote file is identical
+    value: ${{ steps.deploy.outputs.skipped }}
+
+runs:
+  using: composite
+  steps:
+    - name: Deploy plugin
+      id: deploy
+      shell: bash
+      env:
+        PTERODACTYL_URL: ${{ inputs.panel-url }}
+        PTERODACTYL_API_KEY: ${{ inputs.api-key }}
+        PTERODACTYL_SERVER_ID: ${{ inputs.server-id }}
+        PTERODACTYL_FILE: ${{ inputs.file }}
+        PTERODACTYL_PLUGIN_NAME: ${{ inputs.plugin-name }}
+        PTERODACTYL_TARGET: ${{ inputs.target }}
+        PTERODACTYL_PLUGINS_DIR: ${{ inputs.plugins-dir }}
+        PTERODACTYL_UPDATE_DIR: ${{ inputs.update-dir }}
+        PTERODACTYL_TARGET_NAME: ${{ inputs.target-name }}
+        PTERODACTYL_UPLOAD_METHOD: ${{ inputs.upload-method }}
+        PTERODACTYL_RESTART: ${{ inputs.restart }}
+        PTERODACTYL_SKIP_IF_UNCHANGED: ${{ inputs.skip-if-unchanged }}
+        PTERODACTYL_DRY_RUN: ${{ inputs.dry-run }}
+        PTERODACTYL_VERBOSE: ${{ inputs.verbose }}
+      run: |
+        set -euo pipefail
+        script="${GITHUB_ACTION_PATH}/scripts/deploy-pterodactyl.sh"
+        chmod +x "$script"
+        "$script"
