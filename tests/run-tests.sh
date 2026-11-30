@@ -30,8 +30,8 @@ reset() {
   : >"$GITHUB_OUTPUT"
   unset LIST_PLUGINS_JSON LIST_UPDATE_JSON SIGNED_STATUS LEGACY_STATUS
   unset SIGNED_UPLOAD_STATUS WRITE_STATUS DOWNLOAD_FILE
-  unset PTERODACTYL_TARGET PTERODACTYL_UPLOAD_METHOD PTERODACTYL_DRY_RUN
-  unset PTERODACTYL_SKIP_IF_UNCHANGED PTERODACTYL_RESTART
+  unset PTERODACTYL_TARGET PTERODACTYL_INSTALLED_JAR PTERODACTYL_UPLOAD_METHOD
+  unset PTERODACTYL_DRY_RUN PTERODACTYL_SKIP_IF_UNCHANGED PTERODACTYL_RESTART
 }
 
 fail() {
@@ -49,25 +49,24 @@ ok() {
 }
 
 assert_output() {
-  local name=$1 expected=$2
-  local actual
+  local name=$1 expected=$2 actual
   actual=$(sed -n "s/^${name}=//p" "$GITHUB_OUTPUT" | tail -n1)
-  [[ $actual == "$expected" ]] || {
-    fail "$name: expected '$expected', got '$actual'"
+  if [[ $actual != "$expected" ]]; then
+    echo "  output $name: expected '$expected', got '$actual'" >&2
     return 1
-  }
+  fi
 }
 
 assert_log() {
-  grep -qF -- "$1" "$CURL_LOG" || {
-    fail "expected '$1' in curl log"
+  if ! grep -qF -- "$1" "$CURL_LOG"; then
+    echo "  missing in curl log: $1" >&2
     return 1
-  }
+  fi
 }
 
 assert_no_post() {
   if grep -q '^POST' "$CURL_LOG"; then
-    fail "expected no POST requests"
+    echo "  expected no POST requests" >&2
     return 1
   fi
 }
@@ -87,6 +86,8 @@ if run_deploy >/dev/null 2>&1 &&
   assert_output method legacy &&
   assert_log "POST https://panel.test/api/client/servers/abc123/files/upload?directory=%2Fplugins"; then
   ok "first install goes directly to plugins/ via legacy upload"
+else
+  fail "first install goes directly to plugins/ via legacy upload"
 fi
 
 # ------------------------------------------------------- update with signed URL
@@ -102,6 +103,21 @@ if run_deploy >/dev/null 2>&1 &&
   assert_log "POST https://upload.test/signed?directory=%2Fplugins%2Fupdate" &&
   assert_log "MyPlugin-old.jar"; then
   ok "update folder is used, stale jars are deleted, signed upload works"
+else
+  fail "update folder is used, stale jars are deleted, signed upload works"
+fi
+
+# ------------------------------------------------- installed jar name override
+reset
+export LIST_PLUGINS_JSON='{"data":[{"attributes":{"is_file":true,"name":"sonar-ui-1.0.jar"}}]}'
+export LIST_UPDATE_JSON='{"data":[]}'
+export SIGNED_STATUS=200
+if run_deploy --installed-jar sonar-ui-1.0.jar >/dev/null 2>&1 &&
+  assert_output target update &&
+  assert_output deployed-file /plugins/update/MyPlugin.jar; then
+  ok "installed-jar override detects a renamed jar"
+else
+  fail "installed-jar override detects a renamed jar"
 fi
 
 # ------------------------------------------------- write fallback (old panels)
@@ -114,6 +130,8 @@ if run_deploy >/dev/null 2>&1 &&
   assert_output method write &&
   assert_log "POST https://panel.test/api/client/servers/abc123/files/write?file=%2Fplugins%2FMyPlugin.jar"; then
   ok "falls back to raw files/write when upload endpoints are unavailable"
+else
+  fail "falls back to raw files/write when upload endpoints are unavailable"
 fi
 
 # ---------------------------------------------------------------------- dry run
@@ -125,6 +143,8 @@ if run_deploy --dry-run >/dev/null 2>&1 &&
   assert_output target update &&
   assert_no_post; then
   ok "dry run resolves the plan without writing"
+else
+  fail "dry run resolves the plan without writing"
 fi
 
 # ----------------------------------------------- update target on first install
@@ -146,6 +166,8 @@ if run_deploy --restart >/dev/null 2>&1 &&
   assert_log "POST https://panel.test/api/client/servers/abc123/power" &&
   assert_log 'DATA {"signal":"restart"}'; then
   ok "restart signal is sent after a successful upload"
+else
+  fail "restart signal is sent after a successful upload"
 fi
 
 # ------------------------------------------------------------ skip if unchanged
@@ -159,6 +181,8 @@ if run_deploy --skip-if-unchanged >/dev/null 2>&1 &&
   assert_output skipped true &&
   assert_no_post; then
   ok "skip-if-unchanged avoids a redundant upload"
+else
+  fail "skip-if-unchanged avoids a redundant upload"
 fi
 
 echo

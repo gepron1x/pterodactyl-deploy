@@ -25,6 +25,10 @@ inputs:
     description: "auto, update or plugins"
     required: false
     default: auto
+  installed-jar:
+    description: Existing jar file name, when it does not start with the plugin name
+    required: false
+    default: ""
   plugins-dir:
     description: Server plugins directory
     required: false
@@ -88,6 +92,7 @@ runs:
         PTERODACTYL_FILE: ${{ inputs.file }}
         PTERODACTYL_PLUGIN_NAME: ${{ inputs.plugin-name }}
         PTERODACTYL_TARGET: ${{ inputs.target }}
+        PTERODACTYL_INSTALLED_JAR: ${{ inputs.installed-jar }}
         PTERODACTYL_PLUGINS_DIR: ${{ inputs.plugins-dir }}
         PTERODACTYL_UPDATE_DIR: ${{ inputs.update-dir }}
         PTERODACTYL_TARGET_NAME: ${{ inputs.target-name }}

@@ -57,6 +57,7 @@ Pin the action to a full commit SHA if you want to be strict about supply chain 
 | `file` | yes | | Path or glob to the jar. Must resolve to exactly one file |
 | `plugin-name` | yes | | Plugin name from `plugin.yml` |
 | `target` | no | `auto` | `auto`, `update` or `plugins` |
+| `installed-jar` | no | | Existing jar name, if it does not start with the plugin name (for example `sonar-ui-1.0.jar`) |
 | `plugins-dir` | no | `plugins` | Server plugins directory |
 | `update-dir` | no | `<plugins-dir>/update` | Paper update directory |
 | `target-name` | no | `<plugin-name>.jar` | File name at the destination |

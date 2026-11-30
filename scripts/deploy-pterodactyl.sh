@@ -17,6 +17,7 @@ API_KEY=${PTERODACTYL_API_KEY:-}
 SERVER_ID=${PTERODACTYL_SERVER_ID:-}
 PLUGIN_FILE=${PTERODACTYL_FILE:-}
 PLUGIN_NAME=${PTERODACTYL_PLUGIN_NAME:-}
+INSTALLED_JAR=${PTERODACTYL_INSTALLED_JAR:-}
 TARGET=${PTERODACTYL_TARGET:-auto}
 PLUGINS_DIR=${PTERODACTYL_PLUGINS_DIR:-plugins}
 UPDATE_DIR=${PTERODACTYL_UPDATE_DIR:-}
@@ -46,6 +47,8 @@ Required (environment variable or flag):
 
 Optional:
   --target MODE            auto|update|plugins     (PTERODACTYL_TARGET, default: auto)
+  --installed-jar NAME     Existing jar name when it does not start with the
+                           plugin name         (PTERODACTYL_INSTALLED_JAR)
   --plugins-dir DIR        Server plugins dir      (PTERODACTYL_PLUGINS_DIR, default: plugins)
   --update-dir DIR         Server update dir       (PTERODACTYL_UPDATE_DIR, default: <plugins-dir>/update)
   --target-name NAME       File name at destination (PTERODACTYL_TARGET_NAME, default: <plugin-name>.jar)
@@ -121,6 +124,7 @@ parse_args() {
       --file) need_value "$@"; PLUGIN_FILE=$2; shift 2 ;;
       --plugin-name) need_value "$@"; PLUGIN_NAME=$2; shift 2 ;;
       --target) need_value "$@"; TARGET=$2; shift 2 ;;
+      --installed-jar) need_value "$@"; INSTALLED_JAR=$2; shift 2 ;;
       --plugins-dir) need_value "$@"; PLUGINS_DIR=$2; shift 2 ;;
       --update-dir) need_value "$@"; UPDATE_DIR=$2; shift 2 ;;
       --target-name) need_value "$@"; TARGET_NAME=$2; shift 2 ;;
@@ -161,6 +165,7 @@ validate() {
   [[ $PANEL_URL =~ ^https?:// ]] || die "panel URL must start with http:// or https://"
   while [[ $PANEL_URL == */ ]]; do PANEL_URL=${PANEL_URL%/}; done
   [[ $SERVER_ID =~ ^[A-Za-z0-9-]+$ ]] || die "server id contains unexpected characters: $SERVER_ID"
+  [[ $INSTALLED_JAR != */* && $INSTALLED_JAR != *\\* ]] || die "installed jar name must be a plain file name: $INSTALLED_JAR"
 
   case $TARGET in
     auto | update | plugins) ;;
@@ -359,7 +364,11 @@ resolve_target() {
   local names
 
   if names=$(list_files "$PLUGINS_DIR"); then
-    if [[ -n $names ]]; then
+    if [[ -n $INSTALLED_JAR ]]; then
+      printf '%s\n' "$names" | grep -Fxq -- "$INSTALLED_JAR" ||
+        die "Installed jar '$INSTALLED_JAR' was not found in '$PLUGINS_DIR'"
+      installed=("$INSTALLED_JAR")
+    elif [[ -n $names ]]; then
       while IFS= read -r name; do
         [[ -n $name ]] && installed+=("$name")
       done < <(printf '%s\n' "$names" | filter_plugin_jars "$PLUGIN_NAME")
